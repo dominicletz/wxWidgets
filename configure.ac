@@ -6909,7 +6909,9 @@ if test "$wxUSE_WEBVIEW" = "yes"; then
     fi
 
     if test "$wxUSE_WEBVIEW_CHROMIUM" = "yes"; then
-        CEF_DIR="$srcdir/3rdparty/cef"
+        CEF_DIR=`realpath "$srcdir/3rdparty/cef"`
+        ln -s "$CEF_DIR/Release/Chromium Embedded Framework.framework" "$CEF_DIR/Release/ChromiumEmbeddedFramework.framework" 2>/dev/null
+        ln -s "$CEF_DIR/Release/ChromiumEmbeddedFramework.framework/Chromium Embedded Framework" "$CEF_DIR/Release/ChromiumEmbeddedFramework.framework/ChromiumEmbeddedFramework" 2>/dev/null
         CEF_DLL_WRAPPER_DIR="$CEF_DIR/libcef_dll_wrapper"
 
         EXTRALIBS_WEBVIEW="-L$CEF_DLL_WRAPPER_DIR -lcef_dll_wrapper $EXTRALIBS_WEBVIEW"
@@ -6970,7 +6972,7 @@ if test "$wxUSE_WEBVIEW" = "yes"; then
             dnl actually links under Mac even without it, so we just add it
             dnl here after the test, so it's used when linking our actual code.
             if test "$wxUSE_MAC" = 1; then
-                EXTRALIBS_WEBVIEW="-F$CEF_DIR/Release -framework Chromium\ Embedded\ Framework $EXTRALIBS_WEBVIEW"
+                EXTRALIBS_WEBVIEW="-F$CEF_DIR/Release -framework ChromiumEmbeddedFramework $EXTRALIBS_WEBVIEW"
             fi
 
             wxUSE_WEBVIEW="yes"
