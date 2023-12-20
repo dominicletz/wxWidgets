@@ -18,6 +18,7 @@
 #include "wx/app.h"
 #include "wx/base64.h"
 #include "wx/module.h"
+#include "wx/uri.h"
 
 #include "wx/private/init.h"
 #ifdef __WXMSW__
@@ -674,6 +675,11 @@ bool wxWebViewChromium::DoCreateBrowser(const wxString& url)
     const auto& proxy = m_implData->m_proxy;
     if ( !proxy.empty() )
     {
+        wxURI proxy_uri(proxy);
+        auto scheme = proxy_uri.HasScheme() ? proxy_uri.GetScheme() : "http";
+        auto server = proxy_uri.HasServer() ? proxy_uri.GetServer() : "localhost";
+        auto port = proxy_uri.HasPort() ? wxAtoi(proxy_uri.GetPort()) : 8080;
+
         CefRequestContextSettings reqSettings;
         reqContext = CefRequestContext::CreateContext(reqSettings, nullptr);
 
@@ -685,11 +691,15 @@ bool wxWebViewChromium::DoCreateBrowser(const wxString& url)
         // of defining "ProxyRules" sub-dictionary as documented there, so just
         // do this instead.
         auto proxyDict = CefDictionaryValue::Create();
+        auto proxyServer = CefDictionaryValue::Create();
         auto proxyVal = CefValue::Create();
 
-        if ( !proxyDict->SetString("mode", "fixed_servers") ||
-                !proxyDict->SetString("server", proxy.ToStdWstring()) ||
-                    !proxyVal->SetDictionary(proxyDict) )
+        if ( !proxyServer->SetString("scheme", scheme.ToStdWstring()) ||
+                !proxyServer->SetString("host", server.ToStdWstring()) ||
+                !proxyServer->SetInt("port", port) ||
+                !proxyDict->SetDictionary("singleProxy", proxyServer) ||
+                !proxyDict->SetString("mode", "fixed_servers") ||
+                !proxyVal->SetDictionary(proxyDict) )
         {
             // This is really not supposed to happen.
             wxFAIL_MSG("constructing proxy value failed?");
