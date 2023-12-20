@@ -534,6 +534,11 @@ bool wxWebViewChromium::Create(wxWindow* parent,
            long style,
            const wxString& name)
 {
+    wxString proxy;
+    if ( wxGetEnv("http_proxy", &proxy) && SetProxy(proxy) ) {
+        wxLogMessage("Using proxy \"%s\"", proxy);
+    }
+
 #ifdef __WXGTK__
     // Currently CEF works only with X11.
     if ( wxGetDisplayInfo().type != wxDisplayX11 )
