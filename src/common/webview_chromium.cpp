@@ -512,6 +512,17 @@ public:
         return m_browserProcessHandler;
     }
 
+  void OnBeforeCommandLineProcessing(
+      const CefString&,
+      CefRefPtr<CefCommandLine> command_line) 
+    {
+        wxString proxy;
+        if ( wxGetEnv("http_proxy", &proxy) )
+        {
+            command_line->AppendSwitchWithValue("proxy-server", proxy.ToStdWstring());
+        }
+    }
+
 private:
     CefRefPtr<CefBrowserProcessHandler> m_browserProcessHandler;
 
