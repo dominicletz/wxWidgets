@@ -38,6 +38,7 @@
 
 #include "wx/utils.h"
 #include <map>
+#import <UserNotifications/UserNotifications.h>
 
 @interface wxUserNotificationHandler : NSObject <NSUserNotificationCenterDelegate>
 
@@ -189,6 +190,26 @@ public:
         {
             ms_handler = [wxUserNotificationHandler alloc];
             [NSUserNotificationCenter defaultUserNotificationCenter].delegate = ms_handler;
+
+            NSString *bundleIdentifier = [[NSBundle mainBundle] bundleIdentifier];
+            if (!bundleIdentifier)
+                return;
+
+            UNUserNotificationCenter *center = [UNUserNotificationCenter currentNotificationCenter];
+            UNAuthorizationOptions options = UNAuthorizationOptionAlert | UNAuthorizationOptionSound | UNAuthorizationOptionBadge;
+
+            if (@available(iOS 12.0, *)) {
+                options |= UNAuthorizationOptionProvisional;
+            }
+
+            [center requestAuthorizationWithOptions:options
+                      completionHandler:^(BOOL granted, NSError * _Nullable error) {
+                          if (error) {
+                              // Handle the error here.
+                          }
+
+                          // Provisional authorization granted.
+                      }];
         }
     }
     
