@@ -1011,6 +1011,20 @@ bool wxWebViewWebKit::IsAccessToDevToolsEnabled() const
     return webkit_settings_get_enable_developer_extras(settings);
 }
 
+void wxWebViewWebKit::EnableWebAudio(bool enable)
+{
+    WebKitSettings* settings = webkit_web_view_get_settings(m_web_view);
+    webkit_settings_set_enable_webaudio(settings, enable);
+}
+
+bool wxWebViewWebKit::IsWebAudioEnabled() const
+{
+    WebKitSettings* settings = webkit_web_view_get_settings(m_web_view);
+    return webkit_settings_get_enable_webaudio(settings);
+}
+
+
+
 bool wxWebViewWebKit::SetUserAgent(const wxString& userAgent)
 {
     if (m_web_view)

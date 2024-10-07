@@ -236,6 +236,7 @@ public:
     }
     virtual void EnableAccessToDevTools(bool WXUNUSED(enable) = true) { }
     virtual void EnableBrowserAcceleratorKeys(bool WXUNUSED(enable) = true) { }
+    virtual void EnableWebAudio(bool WXUNUSED(enable) = true) { }
     virtual bool AreBrowserAcceleratorKeysEnabled() const { return false;  }
     virtual wxString GetCurrentTitle() const = 0;
     virtual wxString GetCurrentURL() const = 0;
@@ -246,6 +247,7 @@ public:
     virtual bool IsContextMenuEnabled() const { return m_showMenu; }
     virtual bool IsAccessToDevToolsEnabled() const { return false; }
     virtual bool IsEditable() const = 0;
+    virtual bool IsWebAudioEnabled() const { return false; }
     virtual void LoadURL(const wxString& url) = 0;
     virtual void Print() = 0;
     virtual void RegisterHandler(wxSharedPtr<wxWebViewHandler> handler) = 0;
