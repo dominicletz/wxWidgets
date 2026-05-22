@@ -200,6 +200,81 @@ enum wxWebViewPrintFlags
 };
 
 /**
+    Types of permission requests from the web engine.
+
+    @since 3.3.3
+*/
+enum wxWebViewPermissionKind
+{
+    wxWEBVIEW_PERMISSION_UNKNOWN,
+    wxWEBVIEW_PERMISSION_USER_MEDIA,
+    wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE,
+    wxWEBVIEW_PERMISSION_DEVICE_INFO,
+    wxWEBVIEW_PERMISSION_GEOLOCATION,
+    wxWEBVIEW_PERMISSION_NOTIFICATION,
+    wxWEBVIEW_PERMISSION_POINTER_LOCK,
+    wxWEBVIEW_PERMISSION_CLIPBOARD,
+    wxWEBVIEW_PERMISSION_MEDIA_KEY_SYSTEM,
+    wxWEBVIEW_PERMISSION_INSTALL_MISSING_MEDIA_PLUGINS,
+    wxWEBVIEW_PERMISSION_WEBSITE_DATA_ACCESS
+};
+
+/**
+    Capture state of a media device after permission was granted.
+
+    @since 3.3.3
+*/
+enum wxWebViewMediaCaptureState
+{
+    wxWEBVIEW_MEDIA_CAPTURE_NONE,
+    wxWEBVIEW_MEDIA_CAPTURE_ACTIVE,
+    wxWEBVIEW_MEDIA_CAPTURE_MUTED
+};
+
+/**
+    Autoplay policy for media elements.
+
+    @since 3.3.3
+*/
+enum wxWebViewAutoplayPolicy
+{
+    wxWEBVIEW_AUTOPLAY_DEFAULT,
+    wxWEBVIEW_AUTOPLAY_ALLOW,
+    wxWEBVIEW_AUTOPLAY_ALLOW_WITHOUT_SOUND,
+    wxWEBVIEW_AUTOPLAY_DENY
+};
+
+/**
+    Represents a permission request from the web engine.
+
+    Obtain an instance from wxWebViewPermissionEvent::GetPermissionRequest()
+    while handling @c wxEVT_WEBVIEW_PERMISSION_REQUEST.
+
+    Call Allow() or Deny() before returning from the event handler unless
+    you intentionally want the default denial behaviour.
+
+    @since 3.3.3
+*/
+class WXDLLIMPEXP_WEBVIEW wxWebViewPermissionRequest
+{
+public:
+    virtual wxWebViewPermissionKind GetKind() const = 0;
+
+    virtual bool IsForAudioDevice() const;
+    virtual bool IsForVideoDevice() const;
+    virtual bool IsForDisplayDevice() const;
+
+    virtual wxString GetOrigin() const;
+
+    virtual void Allow() = 0;
+    virtual void Deny() = 0;
+
+    virtual bool IsHandled() const = 0;
+
+    virtual void* GetNativePermissionRequest() const;
+};
+
+/**
     A class describing the window information for a new child window.
 
     An object of this class can be obtained using wxWebViewEvent::GetTargetWindowFeatures()
@@ -915,6 +990,10 @@ public:
     All features are
     supported except for clearing and enabling / disabling the history.
 
+    Camera, microphone and screen sharing require handling
+    @c wxEVT_WEBVIEW_PERMISSION_REQUEST; otherwise permission requests are
+    denied by default.
+
     The predefined @c wxWebViewBackendWebKit constant contains the name of this
     backend.
 
@@ -1040,6 +1119,12 @@ public:
         Process a @c wxEVT_WEBVIEW_BROWSING_DATA_CLEARED event
         only available in wxWidgets 3.3.0 or later. For usage details see
         ClearBrowsingData().
+    @event{EVT_WEBVIEW_PERMISSION_REQUEST(id, func)}
+        Process a @c wxEVT_WEBVIEW_PERMISSION_REQUEST event, generated when the
+        page requests access to camera, microphone, screen capture, geolocation
+        or similar features. Use wxWebViewPermissionEvent::GetPermissionRequest()
+        and call Allow() or Deny(). If neither is called, the request is denied.
+        Available only in wxWidgets 3.3.3 or later with the WebKit2GTK+ backend.
     @endEventTable
 
     @since 2.9.3
@@ -1436,6 +1521,58 @@ public:
      */
     virtual bool ClearBrowsingData(int types = wxWEBVIEW_BROWSING_DATA_ALL,
                                    wxDateTime since = {});
+
+    /**
+        Enable or disable MediaStream support (camera, microphone, screen capture).
+
+        @return @true if the backend supports this setting.
+
+        @note Implemented in the WebKit2GTK+ backend.
+
+        @since 3.3.3
+    */
+    virtual bool EnableMediaStream(bool enable = true);
+
+    /**
+        Require a user gesture before media playback can start.
+
+        @return @true if the backend supports this setting.
+
+        @note Implemented in the WebKit2GTK+ backend.
+
+        @since 3.3.3
+    */
+    virtual bool MediaPlaybackRequiresUserGesture(bool require = true);
+
+    /**
+        Set the autoplay policy applied on subsequent navigations.
+
+        @return @true if the backend supports this setting.
+
+        @note Implemented in the WebKit2GTK+ backend (requires WebKit 2.30+).
+
+        @since 3.3.3
+    */
+    virtual bool SetAutoplayPolicy(wxWebViewAutoplayPolicy policy);
+
+    /**
+        Get or set the capture state of the microphone, camera or display device.
+
+        These methods are only meaningful after the user has granted the
+        corresponding permission via @c wxEVT_WEBVIEW_PERMISSION_REQUEST.
+
+        @return @true if the backend supports changing the state.
+
+        @note Implemented in the WebKit2GTK+ backend (requires WebKit 2.34+).
+
+        @since 3.3.3
+    */
+    virtual wxWebViewMediaCaptureState GetMicrophoneCaptureState() const;
+    virtual wxWebViewMediaCaptureState GetCameraCaptureState() const;
+    virtual wxWebViewMediaCaptureState GetDisplayCaptureState() const;
+    virtual bool SetMicrophoneCaptureState(wxWebViewMediaCaptureState state);
+    virtual bool SetCameraCaptureState(wxWebViewMediaCaptureState state);
+    virtual bool SetDisplayCaptureState(wxWebViewMediaCaptureState state);
 
     /**
         @name Scripting
@@ -2094,6 +2231,9 @@ public:
         Process a @c wxEVT_WEBVIEW_BROWSING_DATA_CLEARED event
         only available in wxWidgets 3.3.0 or later. For usage details see
         wxWebView::ClearBrowsingData().
+    @event{EVT_WEBVIEW_PERMISSION_REQUEST(id, func)}
+        Process a @c wxEVT_WEBVIEW_PERMISSION_REQUEST event. See wxWebView
+        event table for details.
     @endEventTable
 
     @since 2.9.3
@@ -2184,3 +2324,37 @@ wxEventType wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED;
 wxEventType wxEVT_WEBVIEW_SCRIPT_RESULT;
 wxEventType wxEVT_WEBVIEW_WINDOW_CLOSE_REQUESTED;
 wxEventType wxEVT_WEBVIEW_BROWSING_DATA_CLEARED;
+
+/**
+    @class wxWebViewPermissionEvent
+
+    A permission request event generated by wxWebView.
+
+    @beginEventTable{wxWebViewPermissionEvent}
+    @event{EVT_WEBVIEW_PERMISSION_REQUEST(id, func)}
+        Process a permission request from the web engine.
+    @endEventTable
+
+    @since 3.3.3
+    @library{wxwebview}
+    @category{events,webview}
+
+    @see wxWebView, wxWebViewPermissionRequest
+*/
+class wxWebViewPermissionEvent : public wxNotifyEvent
+{
+public:
+    wxWebViewPermissionEvent();
+
+    /**
+        Returns the permission request object. Call Allow() or Deny() on it
+        (or use wxWebViewPermissionEvent::Allow() / Deny()) before returning
+        from the handler.
+    */
+    wxWebViewPermissionRequest& GetPermissionRequest() const;
+
+    void Allow();
+    void Deny();
+};
+
+wxEventType wxEVT_WEBVIEW_PERMISSION_REQUEST;

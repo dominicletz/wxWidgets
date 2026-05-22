@@ -442,6 +442,44 @@ TEST_CASE_METHOD(WebViewTestCase, "WebView", "[wxWebView]")
         ENSURE_LOADED;
         CHECK(m_browser->GetPageText() == "other text");
     }
+
+#if wxUSE_WEBVIEW_WEBKIT2
+    SECTION("PermissionRequest")
+    {
+        bool permissionSeen = false;
+        m_browser->Bind(wxEVT_WEBVIEW_PERMISSION_REQUEST,
+            [&](wxWebViewPermissionEvent& e)
+            {
+                permissionSeen = true;
+                if (e.GetPermissionRequest().GetKind() == wxWEBVIEW_PERMISSION_USER_MEDIA)
+                    e.Allow();
+                else
+                    e.Deny();
+            });
+
+        m_browser->SetPage(
+            "<html><body><script>"
+            "if (navigator.mediaDevices) {"
+            "  navigator.mediaDevices.getUserMedia({audio:true})"
+            "    .catch(function(){});"
+            "}"
+            "</script></body></html>",
+            "about:blank");
+        ENSURE_LOADED;
+
+        for (int i = 0; i < 50 && !permissionSeen; ++i)
+            wxMilliSleep(10);
+
+        CHECK(permissionSeen);
+    }
+
+    SECTION("MediaSettings")
+    {
+        CHECK(m_browser->EnableMediaStream(true));
+        CHECK(m_browser->MediaPlaybackRequiresUserGesture(true));
+        CHECK(m_browser->SetAutoplayPolicy(wxWEBVIEW_AUTOPLAY_DENY));
+    }
+#endif
 }
 
 #endif //wxUSE_WEBVIEW && (wxUSE_WEBVIEW_WEBKIT || wxUSE_WEBVIEW_WEBKIT2 || wxUSE_WEBVIEW_IE)

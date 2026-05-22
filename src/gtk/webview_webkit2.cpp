@@ -50,6 +50,176 @@
 #define wxHAVE_WEBKIT_WEBSITE_DATA_MANAGER_CLEAR
 #endif
 
+#if WEBKIT_CHECK_VERSION(2, 30, 0)
+#define wxHAVE_WEBKIT_WEBSITE_POLICIES_AUTOPLAY
+#endif
+
+#if WEBKIT_CHECK_VERSION(2, 34, 0)
+#define wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE
+#endif
+
+// ----------------------------------------------------------------------------
+// wxWebViewPermissionRequestWebKit
+// ----------------------------------------------------------------------------
+
+class wxWebViewPermissionRequestWebKit : public wxWebViewPermissionRequest
+{
+public:
+    wxWebViewPermissionRequestWebKit(WebKitPermissionRequest* request,
+                                     const wxString& origin)
+        : m_request(request),
+          m_origin(origin)
+    {
+        if (WEBKIT_IS_USER_MEDIA_PERMISSION_REQUEST(request))
+        {
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+            if (webkit_user_media_permission_is_for_display_device(
+                    WEBKIT_USER_MEDIA_PERMISSION_REQUEST(request)) )
+            {
+                m_kind = wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE;
+            }
+            else
+#endif
+            {
+                m_kind = wxWEBVIEW_PERMISSION_USER_MEDIA;
+            }
+        }
+        else if (WEBKIT_IS_DEVICE_INFO_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_DEVICE_INFO;
+        else if (WEBKIT_IS_GEOLOCATION_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_GEOLOCATION;
+        else if (WEBKIT_IS_NOTIFICATION_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_NOTIFICATION;
+        else if (WEBKIT_IS_POINTER_LOCK_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_POINTER_LOCK;
+        else if (WEBKIT_IS_CLIPBOARD_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_CLIPBOARD;
+        else if (WEBKIT_IS_MEDIA_KEY_SYSTEM_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_MEDIA_KEY_SYSTEM;
+        else if (WEBKIT_IS_INSTALL_MISSING_MEDIA_PLUGINS_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_INSTALL_MISSING_MEDIA_PLUGINS;
+        else if (WEBKIT_IS_WEBSITE_DATA_ACCESS_PERMISSION_REQUEST(request))
+            m_kind = wxWEBVIEW_PERMISSION_WEBSITE_DATA_ACCESS;
+        else
+            m_kind = wxWEBVIEW_PERMISSION_UNKNOWN;
+    }
+
+    wxWebViewPermissionKind GetKind() const override { return m_kind; }
+
+    bool IsForAudioDevice() const override
+    {
+        if (m_kind != wxWEBVIEW_PERMISSION_USER_MEDIA &&
+                m_kind != wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE)
+            return false;
+
+        return webkit_user_media_permission_is_for_audio_device(
+            WEBKIT_USER_MEDIA_PERMISSION_REQUEST(m_request));
+    }
+
+    bool IsForVideoDevice() const override
+    {
+        if (m_kind != wxWEBVIEW_PERMISSION_USER_MEDIA &&
+                m_kind != wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE)
+            return false;
+
+        return webkit_user_media_permission_is_for_video_device(
+            WEBKIT_USER_MEDIA_PERMISSION_REQUEST(m_request));
+    }
+
+    bool IsForDisplayDevice() const override
+    {
+        if (m_kind != wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE)
+            return false;
+
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+        return webkit_user_media_permission_is_for_display_device(
+            WEBKIT_USER_MEDIA_PERMISSION_REQUEST(m_request));
+#else
+        return true;
+#endif
+    }
+
+    wxString GetOrigin() const override { return m_origin; }
+
+    void Allow() override
+    {
+        if (!m_handled)
+        {
+            webkit_permission_request_allow(m_request);
+            m_handled = true;
+        }
+    }
+
+    void Deny() override
+    {
+        if (!m_handled)
+        {
+            webkit_permission_request_deny(m_request);
+            m_handled = true;
+        }
+    }
+
+    bool IsHandled() const override { return m_handled; }
+
+    void* GetNativePermissionRequest() const override
+    {
+        return m_request;
+    }
+
+private:
+    WebKitPermissionRequest* const m_request;
+    wxString m_origin;
+    wxWebViewPermissionKind m_kind = wxWEBVIEW_PERMISSION_UNKNOWN;
+    bool m_handled = false;
+};
+
+static wxWebViewMediaCaptureState
+wxWebViewMediaCaptureStateFromWebKit(WebKitMediaCaptureState state)
+{
+    switch (state)
+    {
+        case WEBKIT_MEDIA_CAPTURE_STATE_ACTIVE:
+            return wxWEBVIEW_MEDIA_CAPTURE_ACTIVE;
+        case WEBKIT_MEDIA_CAPTURE_STATE_MUTED:
+            return wxWEBVIEW_MEDIA_CAPTURE_MUTED;
+        case WEBKIT_MEDIA_CAPTURE_STATE_NONE:
+        default:
+            return wxWEBVIEW_MEDIA_CAPTURE_NONE;
+    }
+}
+
+static WebKitMediaCaptureState
+wxWebKitMediaCaptureStateFromWx(wxWebViewMediaCaptureState state)
+{
+    switch (state)
+    {
+        case wxWEBVIEW_MEDIA_CAPTURE_ACTIVE:
+            return WEBKIT_MEDIA_CAPTURE_STATE_ACTIVE;
+        case wxWEBVIEW_MEDIA_CAPTURE_MUTED:
+            return WEBKIT_MEDIA_CAPTURE_STATE_MUTED;
+        case wxWEBVIEW_MEDIA_CAPTURE_NONE:
+        default:
+            return WEBKIT_MEDIA_CAPTURE_STATE_NONE;
+    }
+}
+
+static WebKitAutoplayPolicy
+wxWebKitAutoplayPolicyFromWx(wxWebViewAutoplayPolicy policy)
+{
+    switch (policy)
+    {
+        case wxWEBVIEW_AUTOPLAY_ALLOW:
+            return WEBKIT_AUTOPLAY_ALLOW;
+        case wxWEBVIEW_AUTOPLAY_ALLOW_WITHOUT_SOUND:
+            return WEBKIT_AUTOPLAY_ALLOW_WITHOUT_SOUND;
+        case wxWEBVIEW_AUTOPLAY_DENY:
+            return WEBKIT_AUTOPLAY_DENY;
+        case wxWEBVIEW_AUTOPLAY_DEFAULT:
+        default:
+            return WEBKIT_AUTOPLAY_ALLOW_WITHOUT_SOUND;
+    }
+}
+
 // Function to check webkit version at runtime
 bool wx_check_webkit_version(int major, int minor, int micro)
 {
@@ -237,10 +407,38 @@ wxgtk_webview_webkit_navigation(WebKitWebView *,
         webkit_policy_decision_ignore(decision);
         return TRUE;
     }
-    else
+
+#ifdef wxHAVE_WEBKIT_WEBSITE_POLICIES_AUTOPLAY
+    if (webKitCtrl->GetAutoplayPolicy() != wxWEBVIEW_AUTOPLAY_DEFAULT)
     {
-        return FALSE;
+        wxGtkObject<WebKitWebsitePolicies> policies(webkit_website_policies_new());
+        g_object_set(policies.get(), "autoplay",
+                     wxWebKitAutoplayPolicyFromWx(webKitCtrl->GetAutoplayPolicy()),
+                     nullptr);
+        webkit_policy_decision_use_with_policies(decision, policies.get());
+        return TRUE;
     }
+#endif
+
+    return FALSE;
+}
+
+static gboolean
+wxgtk_webview_webkit_permission_request(WebKitWebView*,
+                                        WebKitPermissionRequest* request,
+                                        wxWebViewWebKit* webKitCtrl)
+{
+    const wxString origin = webKitCtrl->GetCurrentURL();
+    wxSharedPtr<wxWebViewPermissionRequest> permRequest(
+        new wxWebViewPermissionRequestWebKit(request, origin));
+
+    wxWebViewPermissionEvent event(*webKitCtrl, permRequest);
+    webKitCtrl->HandleWindowEvent(event);
+
+    if (!permRequest->IsHandled())
+        permRequest->Deny();
+
+    return TRUE;
 }
 
 static gboolean
@@ -931,6 +1129,10 @@ bool wxWebViewWebKit::Create(wxWindow *parent,
 
     g_signal_connect(m_web_view, "decide-policy",
                      G_CALLBACK(wxgtk_webview_webkit_decide_policy),
+                     this);
+
+    g_signal_connect(m_web_view, "permission-request",
+                     G_CALLBACK(wxgtk_webview_webkit_permission_request),
                      this);
 
     g_signal_connect(m_web_view, "load-failed",
@@ -2049,6 +2251,118 @@ GDBusProxy *wxWebViewWebKit::GetExtensionProxy() const
                   (const char*)GetStandardWebExtensionsDir().utf8_str());
     }
     return m_extension;
+}
+
+bool wxWebViewWebKit::EnableMediaStream(bool enable)
+{
+    if (!m_web_view)
+        return false;
+
+    WebKitSettings* settings = webkit_web_view_get_settings(m_web_view);
+    webkit_settings_set_enable_media_stream(settings, enable);
+    return true;
+}
+
+bool wxWebViewWebKit::MediaPlaybackRequiresUserGesture(bool require)
+{
+    if (!m_web_view)
+        return false;
+
+    WebKitSettings* settings = webkit_web_view_get_settings(m_web_view);
+    webkit_settings_set_media_playback_requires_user_gesture(settings, require);
+    return true;
+}
+
+bool wxWebViewWebKit::SetAutoplayPolicy(wxWebViewAutoplayPolicy policy)
+{
+#ifdef wxHAVE_WEBKIT_WEBSITE_POLICIES_AUTOPLAY
+    m_autoplayPolicy = policy;
+    return true;
+#else
+    wxUnusedVar(policy);
+    return false;
+#endif
+}
+
+wxWebViewMediaCaptureState wxWebViewWebKit::GetMicrophoneCaptureState() const
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        return wxWebViewMediaCaptureStateFromWebKit(
+            webkit_web_view_get_microphone_capture_state(m_web_view));
+    }
+#endif
+    return wxWEBVIEW_MEDIA_CAPTURE_NONE;
+}
+
+wxWebViewMediaCaptureState wxWebViewWebKit::GetCameraCaptureState() const
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        return wxWebViewMediaCaptureStateFromWebKit(
+            webkit_web_view_get_camera_capture_state(m_web_view));
+    }
+#endif
+    return wxWEBVIEW_MEDIA_CAPTURE_NONE;
+}
+
+wxWebViewMediaCaptureState wxWebViewWebKit::GetDisplayCaptureState() const
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        return wxWebViewMediaCaptureStateFromWebKit(
+            webkit_web_view_get_display_capture_state(m_web_view));
+    }
+#endif
+    return wxWEBVIEW_MEDIA_CAPTURE_NONE;
+}
+
+bool wxWebViewWebKit::SetMicrophoneCaptureState(wxWebViewMediaCaptureState state)
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        webkit_web_view_set_microphone_capture_state(
+            m_web_view, wxWebKitMediaCaptureStateFromWx(state));
+        return true;
+    }
+#else
+    wxUnusedVar(state);
+#endif
+    return false;
+}
+
+bool wxWebViewWebKit::SetCameraCaptureState(wxWebViewMediaCaptureState state)
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        webkit_web_view_set_camera_capture_state(
+            m_web_view, wxWebKitMediaCaptureStateFromWx(state));
+        return true;
+    }
+#else
+    wxUnusedVar(state);
+#endif
+    return false;
+}
+
+bool wxWebViewWebKit::SetDisplayCaptureState(wxWebViewMediaCaptureState state)
+{
+#if defined(wxHAVE_WEBKIT_MEDIA_CAPTURE_STATE)
+    if (m_web_view && wx_check_webkit_version(2, 34, 0))
+    {
+        webkit_web_view_set_display_capture_state(
+            m_web_view, wxWebKitMediaCaptureStateFromWx(state));
+        return true;
+    }
+#else
+    wxUnusedVar(state);
+#endif
+    return false;
 }
 
 #endif // wxUSE_WEBVIEW && wxUSE_WEBVIEW_WEBKIT2

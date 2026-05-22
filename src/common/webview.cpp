@@ -46,6 +46,7 @@ extern WXDLLIMPEXP_DATA_WEBVIEW(const char) wxWebViewBackendDefault[] = "wxWebVi
 
 wxIMPLEMENT_ABSTRACT_CLASS(wxWebView, wxControl);
 wxIMPLEMENT_DYNAMIC_CLASS(wxWebViewEvent, wxCommandEvent);
+wxIMPLEMENT_DYNAMIC_CLASS(wxWebViewPermissionEvent, wxNotifyEvent);
 
 wxDEFINE_EVENT( wxEVT_WEBVIEW_CREATED, wxWebViewEvent );
 wxDEFINE_EVENT( wxEVT_WEBVIEW_NAVIGATING, wxWebViewEvent );
@@ -60,6 +61,38 @@ wxDEFINE_EVENT( wxEVT_WEBVIEW_FULLSCREEN_CHANGED, wxWebViewEvent);
 wxDEFINE_EVENT( wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, wxWebViewEvent);
 wxDEFINE_EVENT( wxEVT_WEBVIEW_SCRIPT_RESULT, wxWebViewEvent);
 wxDEFINE_EVENT( wxEVT_WEBVIEW_BROWSING_DATA_CLEARED, wxWebViewEvent);
+wxDEFINE_EVENT( wxEVT_WEBVIEW_PERMISSION_REQUEST, wxWebViewPermissionEvent);
+
+// wxWebViewPermissionEvent
+
+wxWebViewPermissionEvent::wxWebViewPermissionEvent(
+    wxWebView& webview,
+    wxSharedPtr<wxWebViewPermissionRequest> request)
+    : wxNotifyEvent(wxEVT_WEBVIEW_PERMISSION_REQUEST, webview.GetId()),
+      m_request(std::move(request))
+{
+    SetEventObject(&webview);
+    // Deny by default if the handler does not call Allow() or Deny().
+    Veto();
+}
+
+wxWebViewPermissionRequest& wxWebViewPermissionEvent::GetPermissionRequest() const
+{
+    wxASSERT_MSG( m_request, "invalid permission request" );
+    return *m_request;
+}
+
+void wxWebViewPermissionEvent::Allow()
+{
+    GetPermissionRequest().Allow();
+    wxNotifyEvent::Allow();
+}
+
+void wxWebViewPermissionEvent::Deny()
+{
+    GetPermissionRequest().Deny();
+    Veto();
+}
 
 // wxWebViewConfiguration
 wxWebViewConfiguration::wxWebViewConfiguration(const wxString& backend, wxWebViewConfigurationImpl* impl):

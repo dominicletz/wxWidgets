@@ -110,6 +110,57 @@ enum wxWebViewPrintFlags
     wxWEBVIEW_PRINT_HIDE_HEADER_FOOTER = 0x0001
 };
 
+enum wxWebViewPermissionKind
+{
+    wxWEBVIEW_PERMISSION_UNKNOWN,
+    wxWEBVIEW_PERMISSION_USER_MEDIA,
+    wxWEBVIEW_PERMISSION_DISPLAY_CAPTURE,
+    wxWEBVIEW_PERMISSION_DEVICE_INFO,
+    wxWEBVIEW_PERMISSION_GEOLOCATION,
+    wxWEBVIEW_PERMISSION_NOTIFICATION,
+    wxWEBVIEW_PERMISSION_POINTER_LOCK,
+    wxWEBVIEW_PERMISSION_CLIPBOARD,
+    wxWEBVIEW_PERMISSION_MEDIA_KEY_SYSTEM,
+    wxWEBVIEW_PERMISSION_INSTALL_MISSING_MEDIA_PLUGINS,
+    wxWEBVIEW_PERMISSION_WEBSITE_DATA_ACCESS
+};
+
+enum wxWebViewMediaCaptureState
+{
+    wxWEBVIEW_MEDIA_CAPTURE_NONE,
+    wxWEBVIEW_MEDIA_CAPTURE_ACTIVE,
+    wxWEBVIEW_MEDIA_CAPTURE_MUTED
+};
+
+enum wxWebViewAutoplayPolicy
+{
+    wxWEBVIEW_AUTOPLAY_DEFAULT,
+    wxWEBVIEW_AUTOPLAY_ALLOW,
+    wxWEBVIEW_AUTOPLAY_ALLOW_WITHOUT_SOUND,
+    wxWEBVIEW_AUTOPLAY_DENY
+};
+
+class WXDLLIMPEXP_WEBVIEW wxWebViewPermissionRequest
+{
+public:
+    virtual ~wxWebViewPermissionRequest() = default;
+
+    virtual wxWebViewPermissionKind GetKind() const = 0;
+
+    virtual bool IsForAudioDevice() const { return false; }
+    virtual bool IsForVideoDevice() const { return false; }
+    virtual bool IsForDisplayDevice() const { return false; }
+
+    virtual wxString GetOrigin() const { return wxString(); }
+
+    virtual void Allow() = 0;
+    virtual void Deny() = 0;
+
+    virtual bool IsHandled() const = 0;
+
+    virtual void* GetNativePermissionRequest() const { return nullptr; }
+};
+
 class WXDLLIMPEXP_WEBVIEW wxWebViewHandlerRequest
 {
 public:
@@ -285,6 +336,28 @@ public:
                                    wxDateTime since = {})
     { wxUnusedVar(types); wxUnusedVar(since); return false; }
 
+    // Media permissions and capture (WebKit2GTK+ and other backends when implemented)
+    virtual bool EnableMediaStream(bool enable = true)
+    { wxUnusedVar(enable); return false; }
+    virtual bool MediaPlaybackRequiresUserGesture(bool require = true)
+    { wxUnusedVar(require); return false; }
+    virtual bool SetAutoplayPolicy(wxWebViewAutoplayPolicy policy)
+    { wxUnusedVar(policy); return false; }
+
+    virtual wxWebViewMediaCaptureState GetMicrophoneCaptureState() const
+        { return wxWEBVIEW_MEDIA_CAPTURE_NONE; }
+    virtual wxWebViewMediaCaptureState GetCameraCaptureState() const
+        { return wxWEBVIEW_MEDIA_CAPTURE_NONE; }
+    virtual wxWebViewMediaCaptureState GetDisplayCaptureState() const
+        { return wxWEBVIEW_MEDIA_CAPTURE_NONE; }
+
+    virtual bool SetMicrophoneCaptureState(wxWebViewMediaCaptureState state)
+    { wxUnusedVar(state); return false; }
+    virtual bool SetCameraCaptureState(wxWebViewMediaCaptureState state)
+    { wxUnusedVar(state); return false; }
+    virtual bool SetDisplayCaptureState(wxWebViewMediaCaptureState state)
+    { wxUnusedVar(state); return false; }
+
     // Script
     virtual bool RunScript(const wxString& javascript, wxString* output = nullptr) const;
     virtual void RunScriptAsync(const wxString& javascript, void* clientData = nullptr) const;
@@ -447,6 +520,28 @@ private:
     wxDECLARE_DYNAMIC_CLASS_NO_ASSIGN_DEF_COPY(wxWebViewEvent);
 };
 
+class WXDLLIMPEXP_WEBVIEW wxWebViewPermissionEvent : public wxNotifyEvent
+{
+public:
+    wxWebViewPermissionEvent() = default;
+
+    wxWebViewPermissionEvent(wxWebView& webview,
+                             wxSharedPtr<wxWebViewPermissionRequest> request);
+
+    wxWebViewPermissionRequest& GetPermissionRequest() const;
+
+    void Allow();
+    void Deny();
+
+    wxNODISCARD virtual wxEvent* Clone() const override
+        { return new wxWebViewPermissionEvent(*this); }
+
+private:
+    wxSharedPtr<wxWebViewPermissionRequest> m_request;
+
+    wxDECLARE_DYNAMIC_CLASS_NO_ASSIGN_DEF_COPY(wxWebViewPermissionEvent);
+};
+
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_CREATED, wxWebViewEvent );
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_NAVIGATING, wxWebViewEvent );
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_NAVIGATED, wxWebViewEvent );
@@ -460,6 +555,7 @@ wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_FULLSCREEN_CHANGED,
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_SCRIPT_MESSAGE_RECEIVED, wxWebViewEvent);
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_SCRIPT_RESULT, wxWebViewEvent);
 wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_BROWSING_DATA_CLEARED, wxWebViewEvent);
+wxDECLARE_EXPORTED_EVENT( WXDLLIMPEXP_WEBVIEW, wxEVT_WEBVIEW_PERMISSION_REQUEST, wxWebViewPermissionEvent);
 
 typedef void (wxEvtHandler::*wxWebViewEventFunction)
              (wxWebViewEvent&);
@@ -506,6 +602,16 @@ typedef void (wxEvtHandler::*wxWebViewEventFunction)
 #define EVT_WEBVIEW_SCRIPT_RESULT(id, fn) \
     wx__DECLARE_EVT1(wxEVT_WEBVIEW_SCRIPT_RESULT, id, \
                      wxWebViewEventHandler(fn))
+
+typedef void (wxEvtHandler::*wxWebViewPermissionEventFunction)
+             (wxWebViewPermissionEvent&);
+
+#define wxWebViewPermissionEventHandler(func) \
+    wxEVENT_HANDLER_CAST(wxWebViewPermissionEventFunction, func)
+
+#define EVT_WEBVIEW_PERMISSION_REQUEST(id, fn) \
+    wx__DECLARE_EVT1(wxEVT_WEBVIEW_PERMISSION_REQUEST, id, \
+                     wxWebViewPermissionEventHandler(fn))
 
 // old wxEVT_COMMAND_* constants
 #define wxEVT_COMMAND_WEBVIEW_NAVIGATING      wxEVT_WEBVIEW_NAVIGATING

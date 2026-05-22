@@ -89,6 +89,18 @@ public:
     virtual bool IsAccessToDevToolsEnabled() const override;
     virtual bool SetUserAgent(const wxString& userAgent) override;
     virtual bool SetProxy(const wxString& proxy) override;
+
+    virtual bool EnableMediaStream(bool enable = true) override;
+    virtual bool MediaPlaybackRequiresUserGesture(bool require = true) override;
+    virtual bool SetAutoplayPolicy(wxWebViewAutoplayPolicy policy) override;
+
+    virtual wxWebViewMediaCaptureState GetMicrophoneCaptureState() const override;
+    virtual wxWebViewMediaCaptureState GetCameraCaptureState() const override;
+    virtual wxWebViewMediaCaptureState GetDisplayCaptureState() const override;
+
+    virtual bool SetMicrophoneCaptureState(wxWebViewMediaCaptureState state) override;
+    virtual bool SetCameraCaptureState(wxWebViewMediaCaptureState state) override;
+    virtual bool SetDisplayCaptureState(wxWebViewMediaCaptureState state) override;
 #endif
 
     void SetZoomType(wxWebViewZoomType) override;
@@ -144,6 +156,15 @@ public:
     virtual wxVector<wxSharedPtr<wxWebViewHandler> > GetHandlers() { return m_handlerList; }
 
     virtual void* GetNativeBackend() const override { return m_web_view; }
+
+    wxWebViewAutoplayPolicy GetAutoplayPolicy() const
+    {
+#if wxUSE_WEBVIEW_WEBKIT2
+        return m_autoplayPolicy;
+#else
+        return wxWEBVIEW_AUTOPLAY_DEFAULT;
+#endif
+    }
 
     /** TODO: check if this can be made private
      * The native control has a getter to check for busy state, but except in
@@ -207,6 +228,8 @@ private:
     int m_findCount;
 
 #if wxUSE_WEBVIEW_WEBKIT2
+    wxWebViewAutoplayPolicy m_autoplayPolicy = wxWEBVIEW_AUTOPLAY_DEFAULT;
+
     //Used for webkit2 extension
     GDBusServer *m_dbusServer;
     GDBusProxy *m_extension;
